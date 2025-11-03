@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JA Trading Dashboard — Final</title>
+
+<!-- Chart.js, html2canvas, jsPDF (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#05060a;
+  --panel:#0d1114;
+  --muted:#9fdcf0;
+  --accent:#00d9ff;
+  --profit:#00ff9d;
+  --loss:#ff5c7a;
+  --glass: rgba(255,255,255,0.03);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:"Poppins",system-ui,Segoe UI,Roboto,Arial;
+  background:linear-gradient(180deg,#04060a,#071017);
+  color:#eafcff;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Container */
+.container{max-width:1200px;margin:18px auto;padding:18px}
+
+/* Header */
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#00ffa8);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 40px rgba(0,217,255,0.08)}
+.title{font-family:'Orbitron',sans-serif;color:var(--accent);font-size:20px}
+.sub{color:var(--muted);font-size:13px}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:1fr 420px;gap:18px;margin-top:18px}
+.card{background:var(--panel);padding:14px;border-radius:12px;border:1px solid var(--glass);box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+input,select,button,textarea{background:transparent;border:1px solid rgba(255,255,255,0.04);color:#e9fbff;padding:10px;border-radius:8px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.small{font-size:13px;padding:8px}
+.btn{background:linear-gradient(90deg,var(--accent),#00ffa8);border:none;color:#02101a;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+.iconbtn{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:var(--muted);cursor:pointer}
+
+/* Table */
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:10px;text-align:center;font-size:13px;border-bottom:1px dashed rgba(255,255,255,0.03)}
+th{color:var(--accent);font-weight:700}
+.long{color:var(--profit);font-weight:700}
+.short{color:var(--loss);font-weight:700}
+
+/* Charts */
+.chart-box{width:100%;height:260px;border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.01))}
+
+/* Rules */
+.rules-list{max-height:220px;overflow:auto;margin-top:10px}
+.rule{display:flex;align-items:center;justify-content:space-between;padding:8px;background:rgba(255,255,255,0.01);border-radius:8px;margin-bottom:8px}
+
+/* Certificate modal (bright certificate; no dimming over it) */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);z-index:9999}
+.cert{
+  width:1100px;
+  max-width:calc(100% - 40px);
+  height:640px;
+  border-radius:14px;
+  background:linear-gradient(135deg,#061216,#021015); /* solid dark gradient — fully opaque */
+  padding:24px 28px;
+  box-shadow:0 30px 100px rgba(0,217,255,0.08);
+  position:relative;
+  overflow:hidden;
+  color:#eafcff;
+}
+
+/* Top performance (centered) */
+.perf-top{position:absolute;left:0;right:0;top:18px;text-align:center}
+.perf-logo{display:inline-block;padding:6px 10px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#00ffa8);box-shadow:0 12px 40px rgba(0,217,255,0.08)}
+.perf-title{font-size:13px;color:var(--muted);margin-top:10px}
+.perf-pct{font-family:'Orbitron',sans-serif;font-size:96px;margin:6px 0;line-height:0.95}
+.perf-pnl{font-size:20px;margin-top:8px}
+
+/* details area below performance */
+.content{position:absolute;left:28px;right:28px;top:220px;bottom:28px;display:flex;gap:16px}
+.left{flex:0 0 44%}
+.right{flex:1}
+.cert-title{font-size:22px;color:var(--accent);font-weight:700;margin-bottom:8px}
+.cert-sub{font-size:14px;color:var(--muted);margin-bottom:12px}
+.cert-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+.cert-label{color:#bfefff;font-size:15px}
+.cert-value{color:#fff;font-size:16px;font-weight:700}
+
+/* buttons row (on-screen only) */
+.cert-actions{position:absolute;left:28px;right:28px;bottom:20px;display:flex;justify-content:flex-end;gap:12px}
+/* Add a class to hide elements during capture (we'll toggle it in JS) */
+.hide-for-pdf{}
+
+/* small screens */
+@media(max-width:980px){
+  .grid{grid-template-columns:1fr}
+  .perf-pct{font-size:52px}
+  .content{position:static;padding-top:240px;display:block}
+  .cert{height:auto;max-height:90vh}
+}
+
+/* Help html2canvas render text/colors */
+.cert *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; transform:scale(1.0001); }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="56" height="56" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00d9ff"/><stop offset="1" stop-color="#00ffa8"/></linearGradient></defs>
+            <rect x="6" y="6" width="88" height="88" rx="14" fill="rgba(0,0,0,0.15)"/>
+            <text x="50" y="60" text-anchor="middle" font-family="Orbitron" font-size="34" fill="url(#g)">JA</text>
+          </svg>
+        </div>
+        <div>
+          <div class="title">JA Trading Dashboard</div>
+          <div class="sub">Dark Neon • Local • Certificates</div>
+        </div>
+      </div>
+
+      <div style="text-align:right">
+        <div style="font-size:13px;color:var(--muted)">Trader</div>
+        <input id="traderName" placeholder="Enter trader name" style="width:220px" />
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- left column -->
+      <div>
+        <div class="card">
+          <h3 style="margin:0 0 10px 0;color:var(--accent)">Add Trade</h3>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+            <div>
+              <label>Date</label>
+              <input id="tradeDate" type="date" class="small"/>
+            </div>
+            <div>
+              <label>Pair</label>
+              <input id="tradePair" placeholder="XAUUSD" class="small"/>
+            </div>
+            <div>
+              <label>Direction</label>
+              <select id="tradeDir" class="small"><option>Long</option><option>Short</option></select>
+            </div>
+            <div>
+              <label>Initial ($)</label>
+              <input id="tradeInitial" type="number" step="0.01" class="small" placeholder="100.00"/>
+            </div>
+            <div>
+              <label>Final ($)</label>
+              <input id="tradeFinal" type="number" step="0.01" class="small" placeholder="105.00"/>
+            </div>
+            <div style="display:flex;align-items:end">
+              <button id="addTradeBtn" class="btn" style="width:100%">Add Trade</button>
+            </div>
+          </div>
+
+          <h3 style="margin-top:18px;color:var(--accent)">Trade History</h3>
+          <table id="tradesTable" role="table" aria-label="Trades">
+            <thead>
+              <tr><th>Date</th><th>Pair</th><th>Dir</th><th>Initial</th><th>Final</th><th>PnL ($)</th><th>%</th><th>Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3 style="margin-top:0;color:var(--accent)">Rules</h3>
+          <div style="display:flex;gap:8px">
+            <input id="newRule" placeholder="Add new rule (e.g. EMA9+15 retest)" style="flex:1"/>
+            <button id="addRuleBtn" class="btn">Add Rule</button>
+          </div>
+          <div class="rules-list" id="rulesList"></div>
+        </div>
+      </div>
+
+      <!-- right column -->
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0;color:var(--accent)">Performance</h3>
+          <div class="chart-box">
+            <canvas id="equityChart" width="380" height="220"></canvas>
+          </div>
+
+          <div style="height:14px"></div>
+
+          <div class="chart-box" style="height:360px;display:flex;align-items:center;justify-content:center">
+            <div style="width:320px;height:320px"><canvas id="pieChart" width="320" height="320"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer style="margin-top:18px;text-align:center;color:var(--muted)">© <span id="year"></span> JA Trading — Local Dashboard</footer>
+  </div>
+
+  <!-- Certificate modal -->
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div id="certCard" class="cert" role="document">
+      <!-- Performance top (centered) -->
+      <div class="perf-top">
+        <div class="perf-logo" aria-hidden="true">
+          <!-- small JA logo -->
+          <svg width="86" height="40" viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00d9ff"/><stop offset="1" stop-color="#00ffa8"/></linearGradient></defs>
+            <rect x="0" y="0" width="200" height="80" rx="14" fill="rgba(0,0,0,0.12)"/>
+            <text x="100" y="54" text-anchor="middle" font-family="Orbitron" font-size="40" fill="url(#lg2)">JA</text>
+          </svg>
+        </div>
+        <div class="perf-title">Performance</div>
+        <div id="perfPct" class="perf-pct" style="color:var(--profit); text-shadow:0 0 30px var(--profit)">+0.00%</div>
+        <div id="perfPnl" class="perf-pnl" style="color:var(--profit)">$0.00 Total PnL</div>
+      </div>
+
+      <!-- Details -->
+      <div class="content">
+        <div class="left">
+          <div class="cert-title">JA TRADING CERTIFICATE</div>
+          <div class="cert-sub">Verified by JA Trading</div>
+
+          <div class="cert-row"><div class="cert-label">Trader</div><div class="cert-value" id="certTrader">-</div></div>
+          <div class="cert-row"><div class="cert-label">Pair</div><div class="cert-value" id="certPair">-</div></div>
+          <div class="cert-row"><div class="cert-label">Direction</div><div class="cert-value" id="certDir">-</div></div>
+        </div>
+
+        <div class="right">
+          <div class="cert-row"><div class="cert-label">Trade Date</div><div class="cert-value" id="certDate">-</div></div>
+          <div class="cert-row"><div class="cert-label">Initial Equity</div><div class="cert-value" id="certInit">-</div></div>
+          <div class="cert-row"><div class="cert-label">Final Balance</div><div class="cert-value" id="certFinal">-</div></div>
+
+          <div class="cert-actions">
+            <!-- On-screen actions; these will be hidden during PDF capture -->
+            <button id="downloadBtn" class="btn hide-for-pdf">Download PDF</button>
+            <button id="closeBtn" class="btn btn ghost hide-for-pdf">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================
+   Single-file Dashboard JS
+   ========================= */
+
+/* Storage keys */
+const TR_KEY = 'ja_trades_final_dashboard';
+const RULES_KEY = 'ja_rules_final_dashboard';
+const NAME_KEY = 'ja_trader_name_final';
+
+/* State */
+let trades = JSON.parse(localStorage.getItem(TR_KEY) || '[]');
+let rules = JSON.parse(localStorage.getItem(RULES_KEY) || '[]');
+
+/* Elements */
+const tbody = document.querySelector('#tradesTable tbody');
+const addBtn = document.getElementById('addTradeBtn');
+const dateIn = document.getElementById('tradeDate');
+const pairIn = document.getElementById('tradePair');
+const dirIn = document.getElementById('tradeDir');
+const initIn = document.getElementById('tradeInitial');
+const finalIn = document.getElementById('tradeFinal');
+const traderNameInput = document.getElementById('traderName');
+const yearEl = document.getElementById('year'); yearEl.textContent = new Date().getFullYear();
+
+/* Rules */
+const newRuleInput = document.getElementById('newRule');
+const addRuleBtn = document.getElementById('addRuleBtn');
+const rulesList = document.getElementById('rulesList');
+
+/* Charts */
+let equityChart = null;
+let pieChart = null;
+
+/* Modal / cert elements */
+const modal = document.getElementById('modal');
+const certCard = document.getElementById('certCard');
+const perfPct = document.getElementById('perfPct');
+const perfPnl = document.getElementById('perfPnl');
+const certTrader = document.getElementById('certTrader');
+const certPair = document.getElementById('certPair');
+const certDir = document.getElementById('certDir');
+const certDateEl = document.getElementById('certDate');
+const certInit = document.getElementById('certInit');
+const certFinal = document.getElementById('certFinal');
+const downloadBtn = document.getElementById('downloadBtn');
+const closeBtn = document.getElementById('closeBtn');
+
+let certCurrentTrade = null;
+
+/* Utility: safe rounding (digit-by-digit) */
+function safeRound(val){
+  // Round to 2 decimal places reliably
+  return Math.round((Number(val) + 0) * 100) / 100;
+}
+
+/* Save */
+function saveAll(){
+  localStorage.setItem(TR_KEY, JSON.stringify(trades));
+}
+
+/* Render trades */
+function renderTrades(){
+  tbody.innerHTML = '';
+  trades.forEach((t, idx) => {
+    const tr = document.createElement('tr');
+    const cls = t.pnl >= 0 ? 'long' : 'short';
+    tr.innerHTML = `
+      <td>${t.date}</td>
+      <td>${t.pair}</td>
+      <td>${t.dir}</td>
+      <td>$${Number(t.initial).toFixed(2)}</td>
+      <td>$${Number(t.final).toFixed(2)}</td>
+      <td class="${cls}">$${Number(t.pnl).toFixed(2)}</td>
+      <td class="${cls}">${Number(t.pct).toFixed(2)}%</td>
+      <td>
+        <button class="iconbtn" data-action="cert" data-idx="${idx}">Certificate</button>
+        <button class="iconbtn" data-action="del" data-idx="${idx}">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+  updateCharts();
+}
+
+/* Add trade button */
+addBtn.addEventListener('click', ()=>{
+  const date = dateIn.value || (new Date()).toLocaleDateString();
+  const pair = pairIn.value.trim();
+  const dir = dirIn.value;
+  const initial = Number(initIn.value);
+  const final = Number(finalIn.value);
+  if(!pair || Number.isNaN(initial) || Number.isNaN(final)) return alert('Enter Pair, Initial and Final values.');
+  const pnlRaw = final - initial;
+  const pnl = safeRound(pnlRaw);
+  const pct = initial === 0 ? 0 : safeRound((pnlRaw / initial) * 100);
+  const trade = { id: Date.now().toString(36), date, pair, dir, initial: safeRound(initial), final: safeRound(final), pnl, pct };
+  trades.push(trade);
+  saveAll();
+  renderTrades();
+  // clear inputs
+  pairIn.value = ''; initIn.value = ''; finalIn.value = '';
+  // auto-open certificate modal for this trade (stays until manually closed)
+  openCertificate(trades.length - 1);
+});
+
+/* Table actions (delete/cert) */
+tbody.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const action = btn.dataset.action; const idx = Number(btn.dataset.idx);
+  if(action === 'del'){
+    if(!confirm('Delete this trade?')) return;
+    trades.splice(idx,1); saveAll(); renderTrades();
+  } else if(action === 'cert'){
+    openCertificate(idx);
+  }
+});
+
+/* Rules UI */
+function renderRules(){
+  rulesList.innerHTML = ''; rules = JSON.parse(localStorage.getItem(RULES_KEY) || '[]');
+  rules.forEach((r,i)=>{
+    const el = document.createElement('div'); el.className='rule';
+    el.innerHTML = `<div style="flex:1">${r}</div><div style="display:flex;gap:8px"><button class="btn ghost" data-idx="${i}" data-action="rm">Remove</button></div>`;
+    rulesList.appendChild(el);
+  });
+}
+addRuleBtn.addEventListener('click', ()=>{
+  const text = newRuleInput.value.trim();
+  if(!text) return;
+  rules.push(text); localStorage.setItem(RULES_KEY, JSON.stringify(rules)); newRuleInput.value=''; renderRules();
+});
+rulesList.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const idx = Number(btn.dataset.idx);
+  if(btn.dataset.action === 'rm'){ rules.splice(idx,1); localStorage.setItem(RULES_KEY, JSON.stringify(rules)); renderRules(); }
+});
+
+/* Charts */
+function createCharts(){
+  if(!equityChart){
+    equityChart = new Chart(document.getElementById('equityChart').getContext('2d'), {
+      type:'line',
+      data:{labels:[],datasets:[{label:'Cumulative PnL ($)',data:[],borderColor:'#00d9ff',backgroundColor:'rgba(0,217,255,0.06)',fill:true,tension:0.25}]},
+      options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#bfefff'}},y:{ticks:{color:'#bfefff'}}}}
+    });
+  }
+  if(!pieChart){
+    pieChart = new Chart(document.getElementById('pieChart').getContext('2d'), {
+      type:'pie',
+      data:{labels:['Profitable','Losing'],datasets:[{data:[0,0],backgroundColor:['#00ffb0','#ff5c7a'],borderColor:'#fff',borderWidth:1}]},
+      options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#e6fbff'}}}}
+    });
+  }
+}
+
+function updateCharts(){
+  createCharts();
+  const labels = trades.map((t,i)=>`T${i+1}`);
+  const cumulative = [];
+  trades.reduce((acc,t)=>{ acc += t.pnl; cumulative.push(safeRound(acc)); return acc; },0);
+  equityChart.data.labels = labels; equityChart.data.datasets[0].data = cumulative; equityChart.update();
+  const profits = trades.filter(t=>t.pnl>=0).length;
+  const losses = trades.length - profits;
+  pieChart.data.datasets[0].data = [profits, losses]; pieChart.update();
+}
+
+/* Open certificate modal for trade idx (stays until manually closed) */
+function openCertificate(idx){
+  const t = trades[idx];
+  certCurrentTrade = t;
+  const pctText = (t.pct >= 0 ? '+' : '') + t.pct.toFixed(2) + '%';
+  perfPct.textContent = pctText;
+  perfPnl.textContent = `$${t.pnl.toFixed(2)} Total PnL`;
+  // color
+  if(t.pct >= 0){
+    perfPct.style.color = 'var(--profit)'; perfPnl.style.color = 'var(--profit)';
+    perfPct.style.textShadow = '0 0 36px rgba(0,255,150,0.85)';
+  } else {
+    perfPct.style.color = 'var(--loss)'; perfPnl.style.color = 'var(--loss)';
+    perfPct.style.textShadow = '0 0 36px rgba(255,0,102,0.85)';
+  }
+  certTrader.textContent = traderNameInput.value.trim() || localStorage.getItem(NAME_KEY) || 'Trader';
+  certPair.textContent = t.pair;
+  certDir.textContent = t.dir;
+  certDateEl.textContent = t.date;
+  certInit.textContent = `$${t.initial.toFixed(2)}`;
+  certFinal.textContent = `$${t.final.toFixed(2)}`;
+  // show modal (bright certificate)
+  modal.style.display = 'flex';
+  modal.setAttribute('aria-hidden','false');
+  // ensure certificate fully visible and not dimmed: explicitly set background and boxShadow (done in CSS)
+}
+
+/* Close modal */
+closeBtn.addEventListener('click', ()=>{ modal.style.display = 'none'; modal.setAttribute('aria-hidden','true'); });
+
+/* Download certificate (PDF) — hide on-screen buttons during capture */
+downloadBtn.addEventListener('click', async ()=>{
+  if(!certCurrentTrade) return alert('No certificate to download.');
+  // temporarily hide elements we don't want in PDF
+  const hideEls = document.querySelectorAll('.hide-for-pdf');
+  hideEls.forEach(el => el.style.display = 'none');
+  // ensure fonts loaded and paint complete
+  try { await document.fonts.ready; } catch(e){}
+  await new Promise(r => setTimeout(r, 220));
+  try{
+    const node = document.getElementById('certCard');
+    const canvas = await html2canvas(node, { scale: 2, useCORS: true, backgroundColor: '#061216' });
+    const imgData = canvas.toDataURL('image/png');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: 'a4' });
+    const pdfW = pdf.internal.pageSize.getWidth();
+    const margin = 18;
+    const w = pdfW - margin*2;
+    const h = (canvas.height / canvas.width) * w;
+    pdf.setFillColor(6,8,12); pdf.rect(0,0,pdfW,pdf.internal.pageSize.getHeight(),'F');
+    pdf.addImage(imgData, 'PNG', margin, (pdf.internal.pageSize.getHeight()-h)/2, w, h);
+    const safeName = (certTrader.textContent||'Trader').replace(/\s+/g,'_');
+    pdf.save(`JA_Certificate_${safeName}_${certCurrentTrade.pair}_${certCurrentTrade.date.replace(/\//g,'-')}.pdf`);
+  } catch(err){
+    console.error(err); alert('PDF export failed');
+  } finally {
+    // restore hidden elements (buttons) so modal still usable
+    hideEls.forEach(el => el.style.display = '');
+  }
+});
+
+/* Initialization */
+(function init(){
+  // set saved trader name
+  traderNameInput.value = localStorage.getItem(NAME_KEY) || '';
+  traderNameInput.addEventListener('change', ()=> localStorage.setItem(NAME_KEY, traderNameInput.value.trim()));
+  // hydrate rules/trades
+  renderRules();
+  renderTrades();
+  createCharts();
+  updateCharts();
+})();
+
+/* helper: renderRules (again) */
+function renderRules(){
+  rulesList.innerHTML = ''; rules = JSON.parse(localStorage.getItem(RULES_KEY) || '[]');
+  rules.forEach((r,i)=>{ const el=document.createElement('div'); el.className='rule'; el.innerHTML = `<div style="flex:1">${r}</div><div style="display:flex;gap:8px"><button class="btn ghost" data-idx="${i}" data-action="rm">Remove</button></div>`; rulesList.appendChild(el); });
+}
+rulesList.addEventListener('click',(e)=>{ const btn=e.target.closest('button'); if(!btn) return; const idx=Number(btn.dataset.idx); if(btn.dataset.action==='rm'){ rules.splice(idx,1); localStorage.setItem(RULES_KEY,JSON.stringify(rules)); renderRules(); }});
+addRuleBtn.addEventListener('click', ()=>{ const v=newRuleInput.value.trim(); if(!v) return; rules.push(v); localStorage.setItem(RULES_KEY,JSON.stringify(rules)); newRuleInput.value=''; renderRules(); });
+
+/* convenience: press Enter on final input to add */
+finalIn.addEventListener('keydown',(e)=>{ if(e.key === 'Enter') addBtn.click(); });
+
+</script>
+</body>
+</html>
